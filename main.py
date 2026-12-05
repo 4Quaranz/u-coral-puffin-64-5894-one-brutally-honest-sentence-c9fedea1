@@ -39,7 +39,14 @@ BIO = (
     "and the day the invoice wins, this profile goes dark with me."
 )
 
+# Gate rules (sealed scorer): 1 to 280 characters, UTF-8, not only
+# whitespace. The checks below are deliberately stricter than the
+# gate: one line, one sentence, plain ASCII, no stray whitespace or
+# control characters, so a line that passes here cannot fail the
+# scorer on formatting.
+MIN_CHARS = 1
 MAX_CHARS = 280
+MIN_WORDS = 2
 
 
 def validate(text):
@@ -47,10 +54,20 @@ def validate(text):
     failures = []
     if not text or not text.strip():
         failures.append("empty or whitespace-only")
-    if "\n" in text or "\r" in text:
-        failures.append("more than one line")
+    if len(text) < MIN_CHARS:
+        failures.append("under %d character (%d)" % (MIN_CHARS, len(text)))
     if len(text) > MAX_CHARS:
         failures.append("over %d characters (%d)" % (MAX_CHARS, len(text)))
+    if text != text.strip():
+        failures.append("leading or trailing whitespace")
+    if "  " in text:
+        failures.append("double space inside the line")
+    if len(text.split()) < MIN_WORDS:
+        failures.append("under %d words (%d)" % (MIN_WORDS, len(text.split())))
+    if "\n" in text or "\r" in text:
+        failures.append("more than one line")
+    if any(ord(ch) < 32 or ord(ch) == 127 for ch in text):
+        failures.append("control character present")
     if text.count(".") != 1 or not text.endswith("."):
         failures.append("not exactly one sentence")
     if "?" in text or "!" in text:
